@@ -23,13 +23,14 @@ npx mint dev
 
 Open the URL the CLI prints (usually `http://localhost:3000`).
 
-Validate the site config and pages:
+Validate the site config, pages, and internal links:
 
 ```bash
 npx mint validate
+npx mint broken-links --check-anchors --check-snippets
 ```
 
-Mintlify hosted preview (after this repo is connected in the Mintlify dashboard) is the intended customer check. A thin `mint validate` workflow may run on pull requests; a green check is **not** a product certification.
+Mintlify hosted preview (after this repo is connected in the Mintlify dashboard) is the intended customer check. GitHub Actions (`.github/workflows/ci.yml`) runs `mint validate` and `mint broken-links` on pull requests and pushes to `main`; a green check is **not** a product certification.
 
 ## Site map
 
@@ -57,7 +58,7 @@ Favicon uses the same mark as the internal handbook (`docs-internal` `favicon.sv
 
 ## Sources of truth
 
-Cited against portal `main` after NMS-281 (W3 Majutsu self-hosted cutover) at `144e0f9d53f815c590f9513af31150bc557a1ec5` (confirm HEAD if you are reading later):
+Cited against portal `main` ([`Nemesis-Technologies/portal`](https://github.com/Nemesis-Technologies/portal/tree/main)):
 
 - Lab compose install: `apps/self-hosted/LAB-INSTALL.md` (NMS-80 / ADR-0062)
 - Helm / n-1 notes: `apps/self-hosted/HELM-INSTALL.md`
@@ -66,7 +67,8 @@ Cited against portal `main` after NMS-281 (W3 Majutsu self-hosted cutover) at `1
 - Least-priv classify role: `docs/runbooks/nms-classify-sample-lab-role.md` and `.sql`
 - CKL export design: `docs/ADR-0035-ckl-portal-export.md`
 - Waivers / POA&M: `docs/ADR-0014-poam-waiver.md`
-- Role-bound API tokens: `docs/ADR-0072-role-based-api-tokens.md` (cite portal `92ead642` / NMS-207 / NMS-211)
+- Role-bound API tokens: `docs/ADR-0072-role-based-api-tokens.md` (NMS-207 / NMS-211)
+- Token prefix migration (`mj*_` default, 180-day legacy dual-accept): `docs/ADR-0077-token-prefix-migration-mj.md`
 - Identity / RBAC matrix: `docs/ADR-0001-identity-rbac.md`
 
 Do not relocate those portal files here.

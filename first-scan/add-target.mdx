@@ -10,9 +10,9 @@ import HonestyLocks from "/snippets/honesty-locks.mdx";
 
 First scan is **STIG Postgres 16** (`stig-postgres-16`). You register a hostname and port, then vault a dedicated least-priv LOGIN. Host is a hostname only — **never a DSN**. No passwords appear in these sketches.
 
-The compose / Helm control-plane database is Postgres 17 and is **not** this target. Point the asset at a lab Postgres 16 the `nmlw_` worker can reach.
+The compose / Helm control-plane database is Postgres 17 and is **not** this target. Point the asset at a lab Postgres 16 the `mjlw_` (or legacy `nmlw_`) worker can reach.
 
-Cite: portal [`docs/runbooks/nms-classify-sample-lab-role.md`](https://github.com/Nemesis-Technologies/portal/blob/e11720843762a8a7c2be7f12e31ec0b44e3c0bda/docs/runbooks/nms-classify-sample-lab-role.md) and [`.sql`](https://github.com/Nemesis-Technologies/portal/blob/e11720843762a8a7c2be7f12e31ec0b44e3c0bda/docs/runbooks/nms-classify-sample-lab-role.sql) at `e1172084` (NMS-115 / ADR-0029). Paper: [`docs/ADR-0029-restricted-scan-account.md`](https://github.com/Nemesis-Technologies/portal/blob/e11720843762a8a7c2be7f12e31ec0b44e3c0bda/docs/ADR-0029-restricted-scan-account.md).
+Cite: portal [`docs/runbooks/nms-classify-sample-lab-role.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/runbooks/nms-classify-sample-lab-role.md) and [`.sql`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/runbooks/nms-classify-sample-lab-role.sql) on `main` (NMS-115 / ADR-0029). Paper: [`docs/ADR-0029-restricted-scan-account.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0029-restricted-scan-account.md).
 
 ## Two accounts (do not merge)
 

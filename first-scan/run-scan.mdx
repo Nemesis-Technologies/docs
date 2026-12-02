@@ -59,7 +59,7 @@ STIG-of-lab (after a successful Mimic load) reuses the same `queue=scan` / `stig
 ## After the job
 
 - Terminal `succeeded` plus a linked worker: open **Findings**. Expect DISA `V-` rows from the Postgres 16 pack when the engine ran.
-- Terminal `failed`: read the error on the Scans row. Dual refuse of non-lab + RDS stays on `nmlw_`. A refuse of `nmsp_` means the wrong token landed in this stack — remove it.
+- Terminal `failed`: read the error on the Scans row. Dual refuse of non-lab + RDS stays on `mjlw_` / legacy `nmlw_`. A refuse of `mjsp_` or `nmsp_` means the wrong token landed in this stack — remove it.
 - Open CAT I on Findings is empty until stored `cat=I` exists (Majutsu-authored four V-IDs). High severity is not CAT I.
 
 Next: [export CKL](/first-scan/export-ckl).

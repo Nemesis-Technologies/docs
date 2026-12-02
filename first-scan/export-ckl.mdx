@@ -10,7 +10,7 @@ import HonestyLocks from "/snippets/honesty-locks.mdx";
 
 Portal writes CKL XML and CKLB JSON from **stored** Findings and Asset rows. No engine call. No live rescan. No `StartScan` on the cloud plane.
 
-Cite: portal [`docs/ADR-0035-ckl-portal-export.md`](https://github.com/Nemesis-Technologies/portal/blob/e11720843762a8a7c2be7f12e31ec0b44e3c0bda/docs/ADR-0035-ckl-portal-export.md) at `e1172084` (NMS-43). Evidence zip members: portal `apps/cloud/lib/control-plane/evidence-package-format.ts` (NMS-76 / ADR-0020, CKL members on **new** generates).
+Cite: portal [`docs/ADR-0035-ckl-portal-export.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0035-ckl-portal-export.md) (NMS-43). Evidence zip members: portal [`apps/cloud/lib/control-plane/evidence-package-format.ts`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/cloud/lib/control-plane/evidence-package-format.ts) (NMS-76 / ADR-0020, CKL members on **new** generates).
 
 <Warning>
   **CUI never.** These files are not a DISA content pack and not a raw XCCDF dump. Marking is UNCLASSIFIED / host-only. DSN-looking hosts are stripped. Do not store or ship confidential / CUI STIG packages.
@@ -22,7 +22,7 @@ Nav: **Findings**. Buttons hang on existing `findings.read` (Admin, Analyst, Ope
 
 <Steps>
   <Step title="Filter Findings to one asset">
-    **Download CKL** and **Download CKLB** render only when the page is asset-scoped. Org-wide Findings does not show those two buttons. Filenames are `nemesis-<asset_id>.ckl` and `nemesis-<asset_id>.cklb`. The asset id is opaque. The filename must not contain DSN or host userinfo.
+    **Download CKL** and **Download CKLB** render only when the page is asset-scoped. Org-wide Findings does not show those two buttons. Filenames are `nemesis-<asset_id>.ckl` and `nemesis-<asset_id>.cklb` (exported filenames intentionally retain the `nemesis-` prefix today). The asset id is opaque. The filename must not contain DSN or host userinfo.
   </Step>
   <Step title="Click Download CKL or Download CKLB">
     Routes: `GET /api/control-plane/findings/export/ckl` and `/cklb`. Status in the file follows the same map the engine writer uses:
@@ -52,7 +52,7 @@ On Findings or Evidence: **Download evidence package**. Hangs on `findings.read`
 New generates include:
 
 - `README.txt`
-- `nemesis-results.xml` (Majutsu-authored XCCDF-**shaped** results — not official SCAP)
+- `nemesis-results.xml` (Majutsu-authored XCCDF-**shaped** results — not official SCAP; filename intentionally retains the `nemesis-` prefix today)
 - `poam.csv`
 - `waivers.csv`
 - `scan-metadata.json`

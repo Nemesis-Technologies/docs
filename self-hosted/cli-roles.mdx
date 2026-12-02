@@ -1,18 +1,20 @@
 ---
 title: "CLI command × role"
 sidebarTitle: "CLI roles"
-description: "Phase 2 majutsu findings, assets, and jobs verbs vs portal roles. GET-only. Role tokens exist."
-keywords: ["majutsu-cli", "roles", "nms_", "Admin", "Analyst", "Operator", "Auditor", "NMS-210"]
+description: "Phase 2 majutsu findings, assets, and jobs verbs vs portal roles. GET-only. Role-bound mjpa_ tokens (legacy nms_ accepted)."
+keywords: ["majutsu-cli", "roles", "mjpa_", "nms_", "ADR-0077", "Admin", "Analyst", "Operator", "Auditor", "NMS-210"]
 ---
 
 import HonestyLocks from "/snippets/honesty-locks.mdx";
 
 <HonestyLocks />
 
-Phase 2 `majutsu` verbs (`findings`, `assets`, `jobs`) are **GET-only** portal API reads. They use a control-plane `nms_` Bearer token. Authz is the live org membership role — the same matrix as a console session.
+Phase 2 `majutsu` verbs (`findings`, `assets`, `jobs`) are **GET-only** portal API reads that work for **any** org member's role-bound token matching the RBAC read scopes (`Owner`, `Admin`, `Analyst`, `Operator`, and `Auditor`). Token minting remains **Admin / Owner (`settings.manage`) only**.
+
+User API tokens default to `mjpa_` and require **`majutsu` CLI v0.3.0+**. Legacy `nms_` tokens remain accepted for at least 180 days from each product's dual-accept release ([ADR-0077](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0077-token-prefix-migration-mj.md)); older CLI builds reject `mjpa_` and need a legacy `nms_` token minted via the Settings checkbox or `alternate: true` until upgraded. Authz is the live org membership role — the same matrix as a console session.
 
 <Warning>
-  **Honesty.** Phase 2 CLI [shipped Admin-only](https://linear.app/nemesistech/issue/NMS-209/build-nemesis-cli-phase-2-admin-portal-api-scan-findings-evidence) (NMS-209). Early docs said mint an Admin `nms_` only. **Role tokens now exist:** Settings UI mint shipped ([NMS-207](https://linear.app/nemesistech/issue/NMS-207/role-based-api-tokens-matching-portal-rbac-ui-mint) portal#178 squash [`4b09e047`](https://github.com/Nemesis-Technologies/portal/commit/4b09e04755372c4924cd0f54fc1dfdd79ca55349)); Admin API mint productized ([NMS-211](https://linear.app/nemesistech/issue/NMS-211/nms-207-residual-admin-api-mint-for-role-based-nms-tokens) portal#182 squash [`92ead642`](https://github.com/Nemesis-Technologies/portal/commit/92ead6425283b0f453c546bddee9d5107503afb9)). Bearer authz is the live membership matrix ([ADR-0001](https://github.com/Nemesis-Technologies/portal/blob/92ead6425283b0f453c546bddee9d5107503afb9/docs/ADR-0001-identity-rbac.md) / [ADR-0072](https://github.com/Nemesis-Technologies/portal/blob/92ead6425283b0f453c546bddee9d5107503afb9/docs/ADR-0072-role-based-api-tokens.md)). This CLI is still **GET-only**. It has no StartScan and no writes. Not production-ready. **CUI never.** Never send `nms_` to the engine. The CLI rejects worker prefixes (`nmlw_` / `nmsp_` / `nmdp_`).
+  **Scope and honesty.** Phase 2 GET commands work for role-bound `mjpa_` (and legacy `nms_`) tokens across all five console roles (`Owner`, `Admin`, `Analyst`, `Operator`, `Auditor`) via the live [ADR-0001](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0001-identity-rbac.md) / [ADR-0072](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0072-role-based-api-tokens.md) matrix (initial NMS-209 CLI shipped Admin-only before NMS-207 / NMS-211 added role-bound mint). Minting stays Admin / Owner only in portal Settings or `/api/control-plane/tokens`. This CLI is **GET-only**: no mint, no writes, no StartScan. Not production-ready. **CUI never.** Never send `mjpa_` or `nms_` to the engine. The CLI rejects foreign stems (`mjlw_` / `nmlw_` / `mjsp_` / `nmsp_` / `mjdp_` / `nmdp_` / `mjas_`).
 </Warning>
 
 Install, flags, and per-command detail stay in the [`majutsu-cli` README](https://github.com/Nemesis-Technologies/majutsu-cli/blob/main/README.md). This page is the **command × role** matrix only.
@@ -21,7 +23,7 @@ Install, flags, and per-command detail stay in the [`majutsu-cli` README](https:
 
 ADR-0001 grants `assets.read` / `scans.read` / `findings.read` / `evidence.read` to **Admin | Analyst | Operator | Auditor**. **Owner** (org creator; not inviteable) already has every action.
 
-So a token bound to any of those five roles can run the Phase 2 GET verbs below. That is **not** Admin-only anymore at the token layer.
+So a token bound to any of those five roles can run the Phase 2 GET verbs below. That is **not** Admin-only at the token layer.
 
 | Command | OpenAPI path | Scope | Owner | Admin | Analyst | Operator | Auditor |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -36,7 +38,7 @@ So a token bound to any of those five roles can run the Phase 2 GET verbs below.
 | `majutsu jobs list` | `GET /api/control-plane/jobs` | `scans.read` | yes | yes | yes | yes | yes |
 | `majutsu jobs get <id>` | `GET /api/control-plane/jobs/{id}` | `scans.read` | yes | yes | yes | yes | yes |
 
-`findings export` is the POA&M CSV. Console CKL / CKLB download is a different path: [Export CKL](/first-scan/export-ckl). Spec: portal [`docs/openapi-control-plane-v0.yaml`](https://github.com/Nemesis-Technologies/portal/blob/92ead6425283b0f453c546bddee9d5107503afb9/docs/openapi-control-plane-v0.yaml) at `92ead642`.
+`findings export` is the POA&M CSV. Console CKL / CKLB download is a different path: [Export CKL](/first-scan/export-ckl). Spec: portal [`docs/openapi-control-plane-v0.yaml`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/openapi-control-plane-v0.yaml) on `main`.
 
 401 / 403 fail closed. The CLI does not verify role client-side (no OpenAPI role-GET). Bind the token to the member you intend.
 
@@ -46,7 +48,7 @@ These actions exist on the console (and, for mint, the Admin API). They are **no
 
 | Action | Owner | Admin | Analyst | Operator | Auditor | Where it lives |
 | --- | --- | --- | --- | --- | --- | --- |
-| Mint / list / revoke `nms_` tokens | yes | yes | no | no | no | Settings UI or Admin API. Hangs on `settings.manage`. **Not a CLI verb.** |
+| Mint / list / revoke `mjpa_` (or legacy `nms_`) tokens | yes | yes | no | no | no | Settings UI or Admin API (`alternate: true` for legacy `nms_`). Hangs on `settings.manage`. **Not a CLI verb.** |
 | Run / cancel scans | yes | yes | yes | yes | **no** | Console **Run Scan**. CLI has no StartScan. |
 | Change waivers | yes | yes | yes | no | **no** | Console waiver overlay. CLI has no waiver verb. |
 | Register / edit assets | yes | yes | yes | yes | no | Console **Assets**. CLI lists only. |
@@ -55,30 +57,37 @@ These actions exist on the console (and, for mint, the Admin API). They are **no
 
 ## How you mint a role token
 
-Admin or Owner (`settings.manage`) mints in the console: org **Settings** (portal `[id]/settings`). Pick the target org member (Admin | Analyst | Operator | Auditor, or Owner already on the org). The plaintext `nms_` is shown **once**. List and revoke are on that same panel.
+Admin or Owner (`settings.manage`) mints in the console: org **Settings** (portal `[id]/settings`). Pick the target org member (Admin | Analyst | Operator | Auditor, or Owner already on the org). New user tokens default to **`mjpa_`** and are shown **once**. List and revoke are on that same panel.
 
-Cite: portal [`apps/cloud/app/(protected)/[id]/settings/api-token-settings.tsx`](https://github.com/Nemesis-Technologies/portal/blob/4b09e04755372c4924cd0f54fc1dfdd79ca55349/apps/cloud/app/(protected)/[id]/settings/api-token-settings.tsx) (NMS-207 / ADR-0072). Admin API mint/list/revoke is the existing `/api/control-plane/tokens` surface (NMS-211). Analyst / Operator / Auditor cannot mint or revoke.
+For a `majutsu` CLI build older than **v0.3.0** (which rejects `mjpa_`), check **Mint legacy `nms_` stem** in Settings or pass `"alternate": true` to `POST /api/control-plane/tokens` until the CLI is upgraded.
 
-Use that `nms_` with `MAJUTSU_PORTAL_URL` + `MAJUTSU_API_TOKEN` as the README shows. Never log it. Never send it to `rue_scan_engine`.
+Cite: portal [`apps/cloud/app/(protected)/[id]/settings/api-token-settings.tsx`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/cloud/app/(protected)/[id]/settings/api-token-settings.tsx) (NMS-207 / ADR-0072 / ADR-0077). Admin API mint/list/revoke is the existing `/api/control-plane/tokens` surface (NMS-211). Analyst / Operator / Auditor cannot mint or revoke.
 
-## Token locks
+Use that `mjpa_` (or legacy `nms_`) token with `MAJUTSU_PORTAL_URL` + `MAJUTSU_API_TOKEN` as the README shows. Never log it. Never send it to `rue_scan_engine`.
 
-- Prefix is control-plane **`nms_` only**. Worker prefixes (`nmlw_` / `nmsp_` / `nmdp_`) are a different family. The CLI rejects them fail-closed.
-- Never send `nms_` to the engine. Never a DSN. Cloud plane never `StartScan`.
-- Authz follows **live** `cp_membership.role`, not a frozen-at-mint role language.
+## Token and header locks (ADR-0077)
+
+- **Default mint stems and 180-day dual-accept:** Portal defaults to `mjpa_` (user API), `mjlw_` (lab worker), `mjsp_` (scan-plane worker), and `mjdp_` (DAM proxy). Legacy stems (`nms_`, `nmlw_`, `nmsp_`, `nmdp_`) remain accepted for at least 180 days from each product's dual-accept release, with per-credential opt-in mint via `alternate: true` (or the Settings checkbox for user tokens). Removal requires a separate ticket and founder GO.
+- **CLI version and strict stem match:** `majutsu` **v0.3.0+** accepts `mjpa_` and legacy `nms_` (with a warning) followed by exactly 43 base64url characters, exact case-sensitive match including the trailing `_`. Worker, proxy, and Assert stems (`mjlw_` / `nmlw_` / `mjsp_` / `nmsp_` / `mjdp_` / `nmdp_` / `mjas_`) are rejected fail-closed.
+- **Scan-plane header:** Customer-network scan-plane worker calls (`mjsp_` / legacy `nmsp_`) require `X-Majutsu-Scan-Plane: production`; inbound `X-Nemesis-*` headers are rejected fail-closed. (`majutsu` CLI sends `Authorization: Bearer` only and does not send `X-Majutsu-*` headers.)
+- Never send `mjpa_` or `nms_` to the engine. Never a DSN. Cloud plane never calls `StartScan`.
+- Authz follows **live** `cp_membership.role`, not a frozen-at-mint role claim.
 - **CUI never.** Not production-ready. No FedRAMP, CMMC PASS, or certified claims.
 
 ## Sources (cite, do not vendor)
 
+All portal links point to `main`:
+
 | Topic | Path |
 | --- | --- |
-| Roles + read matrix | [`docs/ADR-0001-identity-rbac.md`](https://github.com/Nemesis-Technologies/portal/blob/92ead6425283b0f453c546bddee9d5107503afb9/docs/ADR-0001-identity-rbac.md) |
-| Role-bound `nms_` tokens | [`docs/ADR-0072-role-based-api-tokens.md`](https://github.com/Nemesis-Technologies/portal/blob/92ead6425283b0f453c546bddee9d5107503afb9/docs/ADR-0072-role-based-api-tokens.md) |
-| Control-plane OpenAPI | [`docs/openapi-control-plane-v0.yaml`](https://github.com/Nemesis-Technologies/portal/blob/92ead6425283b0f453c546bddee9d5107503afb9/docs/openapi-control-plane-v0.yaml) |
-| Settings UI mint | [`[id]/settings`](https://github.com/Nemesis-Technologies/portal/blob/4b09e04755372c4924cd0f54fc1dfdd79ca55349/apps/cloud/app/(protected)/[id]/settings/api-token-settings.tsx) (portal#178 `4b09e047`) |
-| Admin API mint | `/api/control-plane/tokens` (portal#182 `92ead642`) |
+| Roles + read matrix | [`docs/ADR-0001-identity-rbac.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0001-identity-rbac.md) |
+| Role-bound user API tokens | [`docs/ADR-0072-role-based-api-tokens.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0072-role-based-api-tokens.md) |
+| Token prefix migration (`mj*_` / legacy dual-accept) | [`docs/ADR-0077-token-prefix-migration-mj.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0077-token-prefix-migration-mj.md) |
+| Control-plane OpenAPI | [`docs/openapi-control-plane-v0.yaml`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/openapi-control-plane-v0.yaml) |
+| Settings UI mint | [`[id]/settings`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/cloud/app/(protected)/[id]/settings/api-token-settings.tsx) |
+| Admin API mint | `/api/control-plane/tokens` |
 | CLI install / commands | [`majutsu-cli` README](https://github.com/Nemesis-Technologies/majutsu-cli/blob/main/README.md) |
 
-Which binary you are holding is on the [tool family](/self-hosted/tool-family) table. Phase 1 lab / air-gap / license wrap does not use an `nms_` token.
+Which binary you are holding is on the [tool family](/self-hosted/tool-family) table. Phase 1 lab / air-gap / license wrap does not use a `mjpa_` or `nms_` token.
 
 This page is [NMS-210](https://linear.app/nemesistech/issue/NMS-210/nms-207-residual-nemesis-cli-command-role-docs). Do not treat it as [NMS-206](https://linear.app/nemesistech/issue/NMS-206/future-operators-control-dbscanners-via-portal-ui-andor-cli) (direct engine control). That work is not this CLI.

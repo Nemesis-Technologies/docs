@@ -11,13 +11,13 @@ import HonestyLocks from "/snippets/honesty-locks.mdx";
 
 Closed-network / IL checklist. Pack on a **connected** host, sneakernet media, `docker load`, then start with **no pull and no build**. There is **no** `*load-check*.sh` — load and health are `docker load` + `docker compose` as below. This file does not claim a live IL was timed. Do not claim air-gap shipped as a customer product.
 
-Cite, do not dump the full checklist: portal [`apps/self-hosted/AIR-GAP.md`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/AIR-GAP.md) at `144e0f9d` (NMS-81 / [ADR-0063](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/docs/ADR-0063-air-gap-disconnected.md)). Pack: [`pack-airgap.sh`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/pack-airgap.sh). Override: [`compose.airgap.yaml`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/compose.airgap.yaml).
+Cite, do not dump the full checklist: portal [`apps/self-hosted/AIR-GAP.md`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/AIR-GAP.md) on `main` (NMS-81 / [ADR-0063](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0063-air-gap-disconnected.md)). Pack: [`pack-airgap.sh`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/pack-airgap.sh). Override: [`compose.airgap.yaml`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/compose.airgap.yaml).
 
 <Danger>
-  **Hub-pull compose ≠ air-gap.** [`LAB-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/LAB-INSTALL.md) / [`compose.yaml`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/compose.yaml) pull Docker Hub and build. Do **not** run `docker compose up --build` on the closed network. Do **not** `docker compose pull`.
+  **Hub-pull compose ≠ air-gap.** [`LAB-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/LAB-INSTALL.md) / [`compose.yaml`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/compose.yaml) pull Docker Hub and build. Do **not** run `docker compose up --build` on the closed network. Do **not** `docker compose pull`.
 </Danger>
 
-This pack sits **on** the ADR-0062 lab compose. It does not rewrite `compose.yaml`. Same three processes: console, local Postgres 17, pre-linked `nmlw_` worker. No fourth product process. Customer `nmsp_` is out.
+This pack sits **on** the ADR-0062 lab compose. It does not rewrite `compose.yaml`. Same three processes: console, local Postgres 17, pre-linked `mjlw_` (or legacy `nmlw_`) worker. No fourth product process. Customer `mjsp_` / `nmsp_` is out.
 
 ## Pack on a connected host
 
@@ -26,9 +26,7 @@ That host may pull Docker Hub, clone GitHub, `npm`, `go`, and link the engine. T
 ```bash
 # On a machine with outbound HTTPS. Not the IL.
 git clone https://github.com/Nemesis-Technologies/portal.git
-cd portal
-git checkout 144e0f9d53f815c590f9513af31150bc557a1ec5
-cd apps/self-hosted
+cd portal/apps/self-hosted
 # ENGINE_SRC is a local checkout of rue_scan_engine (pack-time copy only).
 ENGINE_SRC=/path/to/rue_scan_engine ./pack-airgap.sh
 ```
@@ -88,7 +86,7 @@ docker compose -f compose.yaml -f compose.airgap.yaml up -d --no-build --pull ne
 
 `pull_policy: never` is on every service in `compose.airgap.yaml`. The `lab` network is `internal: true` (no outbound internet). Host port 3000 may stay for the console.
 
-Wait until `cloud` is healthy. Open **http://localhost:3000**. Signup + mint `nmlw_` as on [Lab compose](/self-hosted/lab-compose). When `MAJUTSU_AIRGAP=1`, [`mint-lab-worker.sh`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/mint-lab-worker.sh) uses `--no-build --pull never`. Do not paste `nmsp_`.
+Wait until `cloud` is healthy. Open **http://localhost:3000**. Signup + mint `mjlw_` (default; legacy `nmlw_` stays accepted during the 180-day dual-accept window, or opt in with `{"name":"lab-node","alternate":true}` for older pre-dual-accept packs; see portal [ADR-0077](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0077-token-prefix-migration-mj.md)) as on [Lab compose](/self-hosted/lab-compose). When `MAJUTSU_AIRGAP=1`, [`mint-lab-worker.sh`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/mint-lab-worker.sh) uses `--no-build --pull never`. Do not paste `mjsp_` or `nmsp_`.
 
 Missing, empty, unreadable, or directory-mounted license → **refuse to start**. See [License](/self-hosted/license).
 
@@ -113,4 +111,4 @@ Adding `-v` drops the lab control-plane volume. That is not a backup or findings
 
 - Offline content = already-embedded official **non-CUI** packs. No runtime DISA fetch. CUI never.
 - Do not invent a phone-home so you can “turn it off.” None exists.
-- **Out:** Helm air-gap, n-1, classified / CUI enclave, customer-product air-gap, `nmsp_`, vendoring the engine into portal git, rewriting ADR-0062 / `compose.yaml`.
+- **Out:** Helm air-gap, n-1, classified / CUI enclave, customer-product air-gap, `mjsp_` / `nmsp_`, vendoring the engine into portal git, rewriting ADR-0062 / `compose.yaml`.

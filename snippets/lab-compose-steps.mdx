@@ -1,0 +1,75 @@
+Work only under `apps/self-hosted/` after you clone portal `main`.
+
+<Steps>
+  <Step title="Clone portal and enter the installer directory">
+    ```bash
+    git clone https://github.com/Nemesis-Technologies/portal.git
+    cd portal/apps/self-hosted
+    ```
+  </Step>
+  <Step title="Create distinct secrets">
+    Copy `.env.example` to `.env`. Generate **two different** values for `NEXTAUTH_SECRET` and `VAULT_LOCAL_KEY`. Never reuse one as the other. Leave `MAJUTSU_LAB_WORKER_TOKEN` and `LAB_WORKER_ORG_ID` empty until you mint. Do not paste an `mjsp_` or `nmsp_` token. Do not put a database DSN in docs, tickets, or logs.
+
+    ```bash
+    cp .env.example .env
+    sed -i "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32 | tr -d '\n')|" .env
+    sed -i "s|^VAULT_LOCAL_KEY=.*|VAULT_LOCAL_KEY=$(openssl rand -base64 32 | tr -d '\n')|" .env
+    ```
+  </Step>
+  <Step title="Start Postgres and the console">
+    ```bash
+    docker compose up -d --build postgres-tls postgres cloud
+    docker compose logs -f cloud
+    ```
+
+    Wait until `cloud` is healthy. First compile can take several minutes. Open **http://localhost:3000**. This stack runs Next.js as `NODE_ENV=development` so the locked recaptcha stub can auto-verify on signup. It is still a **lab** installer.
+  </Step>
+  <Step title="Create the first Owner">
+    Open **http://localhost:3000/signup**. The first user becomes Owner (`settings.manage`, `scans.run`, `assets.read`, `findings.read`). Confirm Assets / Scans / Findings chrome. Prefer signup on a clean VM. The optional `db:seed-auth` kit seed is **not** a customer login and is refused when `NODE_ENV=production`.
+  </Step>
+  <Step title="Build the lab-worker with a link token">
+    Export `GH_TOKEN` (do not commit). From `apps/self-hosted/`:
+
+    ```bash
+    docker compose build --build-arg GH_TOKEN="$GH_TOKEN" lab-worker
+    ```
+
+    Preferred from the portal repo root (BuildKit secret, not an image `ENV`):
+
+    ```bash
+    DOCKER_BUILDKIT=1 docker build \
+      --secret id=gh_token,env=GH_TOKEN \
+      -f apps/self-hosted/lab-worker.Dockerfile \
+      -t majutsu-lab-lab-worker \
+      .
+    ```
+
+    Without a token the image build **fails honestly**. Unlinked local `go run` still refuses `StartScan is not linked`. GitHub Actions does not yet hold this org secret — do not invent that Findings already run in CI.
+  </Step>
+  <Step title="Mint mjlw_ and start the worker">
+    Owner / Admin only. Auditor cannot mint. From `apps/self-hosted/`, after you can sign in:
+
+    ```bash
+    chmod +x mint-lab-worker.sh
+    ./mint-lab-worker.sh "$OWNER_EMAIL" "$OWNER_PASSWORD"
+    ```
+
+    Pass the Owner email and password you created at signup — do not commit them. The helper ([`mint-lab-worker.sh`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/mint-lab-worker.sh)) signs in, POSTs `/api/control-plane/lab-worker-credentials` with `{"name":"lab-node"}`, writes `MAJUTSU_LAB_WORKER_TOKEN` + `LAB_WORKER_ORG_ID` into `.env`, and recreates the lab-worker. Default mint starts with `mjlw_` and is shown once; legacy `nmlw_` remains accepted during the 180-day dual-accept window (or POST `{"name":"lab-node","alternate":true}` for older pre-dual-accept packs). Export `GH_TOKEN` first; the helper refuses to build without it.
+  </Step>
+  <Step title="Verify pull">
+    ```bash
+    docker compose ps
+    docker compose logs lab-worker --tail=50
+    ```
+
+    Success: `postgres` healthy, `cloud` healthy, console on port 3000, lab-worker log `lab-worker pulling org <id> from http://cloud:3000`. Empty pull (`jobs: []`) is success when no job is queued. A 401/403 means remint. `docker compose config` must not mention `scan-worker`, `mjsp_`, or `nmsp_`. A refuse of `mjsp_` or `nmsp_` means the wrong token landed in this stack — remove it.
+  </Step>
+</Steps>
+
+Stop from `apps/self-hosted/`:
+
+```bash
+docker compose down
+```
+
+Adding `-v` drops the lab control-plane volume — that is not a backup story.
