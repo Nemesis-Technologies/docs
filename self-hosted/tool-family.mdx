@@ -1,31 +1,41 @@
 ---
 title: "Tool family"
-description: "Self-hosted scripts vs shipped majutsu CLI vs dbscanner vs dam-proxy. Phase 2 is GET-only."
-keywords: ["majutsu CLI", "dbscanner", "dam-proxy", "scripts", "NMS-210"]
+description: "Self-hosted scripts, majutsu CLI, dbscanner (rue_scan_engine), dam-proxy, and standalone assert. Phase 2 CLI is GET-only."
+keywords: ["majutsu CLI", "dbscanner", "rue_scan_engine", "dam-proxy", "assert", "mjpa_", "mjas_", "ADR-0077", "scripts", "NMS-210"]
 ---
 
 import HonestyLocks from "/snippets/honesty-locks.mdx";
 
 <HonestyLocks />
 
-Four names. They are **not** the same binary. Do not rebrand `dbscanner` or `dam-proxy` as “the Majutsu CLI.”
+Each tool in the Majutsu family is an independent, modular product. Do not rebrand `dbscanner`, `dam-proxy`, or `assert` as “the Majutsu CLI.”
 
 <Warning>
-  The product CLI (`majutsu`, repo [`majutsu-cli`](https://github.com/Nemesis-Technologies/majutsu-cli)) is **shipped**: Phase 1 wraps the lab / air-gap / license scripts; Phase 2 is a **GET-only** portal client (`findings` / `assets` / `jobs`). It shipped Admin-only ([NMS-209](https://linear.app/nemesistech/issue/NMS-209/build-nemesis-cli-phase-2-admin-portal-api-scan-findings-evidence)). **Role tokens now exist** (Settings UI mint [NMS-207](https://linear.app/nemesistech/issue/NMS-207/role-based-api-tokens-matching-portal-rbac-ui-mint); Admin API mint [NMS-211](https://linear.app/nemesistech/issue/NMS-211/nms-207-residual-admin-api-mint-for-role-based-nms-tokens)). Phase 2 GET verbs work for Analyst / Operator / Auditor / Owner tokens that have the ADR-0001 reads — not Admin-only at the token layer. The CLI still has **no StartScan and no writes**. See [CLI command × role](/self-hosted/cli-roles).
+  The product CLI (`majutsu`, repo [`majutsu-cli`](https://github.com/Nemesis-Technologies/majutsu-cli)) is **shipped**: Phase 1 wraps the lab / air-gap / license scripts; Phase 2 is a **GET-only** portal client (`findings` / `assets` / `jobs`) using role-bound **`mjpa_`** user API tokens (legacy `nms_` accepted during the 180-day dual-accept window; see portal [ADR-0077](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0077-token-prefix-migration-mj.md)). **`majutsu` v0.3.0+ is required for `mjpa_` tokens** — older releases reject `mjpa_` and require a legacy `nms_` token (`alternate: true` or the Settings checkbox) until upgraded. Phase 2 GET verbs work for Owner / Admin / Analyst / Operator / Auditor tokens with the ADR-0001 read scopes; minting remains Admin / Owner only. The CLI still has **no StartScan and no writes**. See [CLI command × role](/self-hosted/cli-roles).
 </Warning>
 
 ## Comparison
 
-| | Existing scripts | `majutsu` CLI | `dbscanner` | `dam-proxy` |
-| --- | --- | --- | --- | --- |
-| **What it is** | Bash + Compose under portal `apps/self-hosted/` | Phase 1 wrap of those flows + Phase 2 GET portal client | Engine / lab CLI | Protect DAM daemon |
-| **Shipped?** | Yes — cite [overview](/self-hosted/overview) | **Yes** (not production-ready) | Yes (eng/lab engine) | Yes (daemon) |
-| **Who runs it** | Lab / IL operator | Lab / IL operator. Phase 2 uses a role-bound `nms_` token | Engineer / lab | Operator of the DAM proxy process |
-| **Lab compose** | `docker compose` + `mint-lab-worker.sh` + [`LAB-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/LAB-INSTALL.md) | `majutsu lab` / `doctor` | Not this installer | Not this installer |
-| **Air-gap** | `pack-airgap.sh` + `compose.airgap.yaml` | `majutsu airgap` | Not the pack path | Not the pack path |
-| **License** | `majutsu-license.sh` + gate / validate | `majutsu license` (script wrap) | Does not issue licenses | Not a license CLI |
-| **Scan a database** | Console **Run Scan**; `nmlw_` pulls; engine in-process when linked | **Does not exec `dbscanner`.** Phase 2 reads jobs / findings via portal GET. No StartScan. | Eng/lab engine entry | Does not scan |
-| **Rebrand as Majutsu CLI?** | No — scripts stay | This **is** the customer-facing name | **No** | **No** |
+| | Existing scripts | `majutsu` CLI | `dbscanner` ([`rue_scan_engine`](https://github.com/Nemesis-Technologies/rue_scan_engine)) | [`dam-proxy`](https://github.com/Nemesis-Technologies/dam-proxy) | [`assert`](https://github.com/Nemesis-Technologies/assert) |
+| --- | --- | --- | --- | --- | --- |
+| **What it is** | Bash + Compose under portal `apps/self-hosted/` | Phase 1 wrap of those flows + Phase 2 GET portal client | Standalone scan-plane engine CLI (also linked in-process by workers) | Standalone in-path SQL proxy daemon (distinct from scan plane); 6 wire dialects: Postgres, MySQL, SQL Server / Azure SQL TDS, Sybase ASE TDS, Oracle TNS, IBM DB2 LUW DRDA | Standalone FastAPI + SQLite lab workbook + immutable SharePack ZIP export (zero portal/engine runtime connections) |
+| **Shipped?** | Yes — cite [overview](/self-hosted/overview) | **Yes** (not production-ready) | Yes (eng/lab engine; not production-ready) | Yes (daemon; not production-ready) | Yes (standalone lab service; not production-ready) |
+| **Who runs it** | Lab / IL operator | Lab / IL operator (`majutsu` v0.3.0+ for `mjpa_`; legacy `nms_` accepted) | Engineer / lab | Operator of the in-path DAM proxy (`mjdp_` / legacy `nmdp_`) | Lab workbook operator (`mjas_` API tokens) |
+| **Lab compose** | `docker compose` + `mint-lab-worker.sh` + [`LAB-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/LAB-INSTALL.md) | `majutsu lab` / `doctor` | Not this installer | Not this installer | Own standalone `compose.yaml` |
+| **Air-gap** | `pack-airgap.sh` + `compose.airgap.yaml` | `majutsu airgap` | Not the pack path | Not the pack path | Not the portal air-gap pack |
+| **License** | `majutsu-license.sh` + gate / validate | `majutsu license` (script wrap) | Does not issue licenses | Not a license CLI | Not a license CLI |
+| **Scan a database** | Console **Run Scan**; `mjlw_` (or legacy `nmlw_`) lab-worker pulls; engine in-process when linked | **Does not exec `dbscanner`.** Phase 2 reads jobs / findings via portal GET. No StartScan. | Eng/lab engine entry (`verify-full` TLS locked on) | Does not scan; enforces local policy blocks in-path and ships redacted DAM events off-path | Does not scan; manual control assertions only |
+| **Rebrand as Majutsu CLI?** | No — scripts stay | This **is** the customer-facing CLI | **No** | **No** | **No** (no Assert CLI binary) |
+
+## Token families and scan-plane header (ADR-0077)
+
+Portal issues four credential families with default `mj*_` mint stems and at least a **180-day per-product dual-accept window** for legacy `nm*_` stems ([ADR-0077](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0077-token-prefix-migration-mj.md)). Pass `alternate: true` (or check the legacy box in Settings) to mint a legacy stem for an older client before upgrading:
+
+- **Portal user API (`majutsu` CLI Phase 2):** `mjpa_` default, legacy `nms_` accepted. Requires **`majutsu` v0.3.0+** for `mjpa_`.
+- **Lab worker (`apps/lab-worker`):** `mjlw_` default, legacy `nmlw_` accepted.
+- **Scan-plane worker (`apps/scan-worker`):** `mjsp_` default, legacy `nmsp_` accepted. Outbound calls require header `X-Majutsu-Scan-Plane: production`; inbound `X-Nemesis-*` headers are rejected fail-closed.
+- **DAM proxy (`dam-proxy`):** `mjdp_` default, legacy `nmdp_` accepted.
+- **Assert (`assert`):** `mjas_` only (no legacy stem). Portal and `majutsu` CLI reject `mjas_`; `assert` rejects all portal stems.
 
 ## What you run today
 
@@ -41,10 +51,10 @@ Contractor DBA first scan after the lab is up: [First-scan path](/first-scan/ove
 ## What you must not do
 
 - Do not treat `dbscanner` as the customer operator tool.
-- Do not treat `dam-proxy` as a CLI shell.
-- Do not invent per-offering CLIs (Discovery / Mimic / …).
+- Do not treat `dam-proxy` as a CLI shell or as part of the scan plane.
+- Do not invent per-offering CLIs (Discovery / Mimic / Assert / …).
 - Do not invent `majutsu scan start` or waiver writes. [NMS-206](https://linear.app/nemesistech/issue/NMS-206/future-operators-control-dbscanners-via-portal-ui-andor-cli) is not this CLI.
-- Do not send `nms_` to the engine. The CLI rejects `nmlw_` / `nmsp_` / `nmdp_`.
+- Do not send `mjpa_` or `nms_` to the engine. The CLI rejects `mjlw_` / `nmlw_` / `mjsp_` / `nmsp_` / `mjdp_` / `nmdp_` / `mjas_`.
 - Do not claim Hub-pull compose is air-gap.
 
-Install and command lists: [`majutsu-cli` README](https://github.com/Nemesis-Technologies/majutsu-cli/blob/main/README.md). Parent plan: [NMS-203](https://linear.app/nemesistech/issue/NMS-203/product-paper-nemesis-operator-tools-cli-needs-plan). This docs ticket is [NMS-210](https://linear.app/nemesistech/issue/NMS-210/nms-207-residual-nemesis-cli-command-role-docs).
+Repos: [`majutsu-cli`](https://github.com/Nemesis-Technologies/majutsu-cli/blob/main/README.md), [`rue_scan_engine`](https://github.com/Nemesis-Technologies/rue_scan_engine/blob/main/README.md), [`dam-proxy`](https://github.com/Nemesis-Technologies/dam-proxy/blob/main/README.md), [`assert`](https://github.com/Nemesis-Technologies/assert/blob/main/README.md). Parent plan: [NMS-203](https://linear.app/nemesistech/issue/NMS-203/product-paper-nemesis-operator-tools-cli-needs-plan). This docs ticket is [NMS-210](https://linear.app/nemesistech/issue/NMS-210/nms-207-residual-nemesis-cli-command-role-docs).

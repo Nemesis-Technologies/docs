@@ -1,7 +1,7 @@
 ---
 title: "Install"
-description: "Bring up the lab console and nmlw_ lab-worker. Compose is the default path; Helm is optional."
-keywords: ["install", "compose", "helm", "lab-worker", "nmlw"]
+description: "Bring up the lab console and mjlw_ (or legacy nmlw_) lab-worker. Compose is the default path; Helm is optional."
+keywords: ["install", "compose", "helm", "lab-worker", "mjlw", "nmlw"]
 ---
 
 import HonestyLocks from "/snippets/honesty-locks.mdx";
@@ -12,8 +12,9 @@ Default lab path: single-node Docker Compose. Optional path: first Helm chart **
 
 Cite, do not duplicate:
 
-- Compose: portal [`apps/self-hosted/LAB-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/LAB-INSTALL.md) at `144e0f9d` (NMS-80 / ADR-0062).
-- Helm: portal [`apps/self-hosted/HELM-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/144e0f9d53f815c590f9513af31150bc557a1ec5/apps/self-hosted/HELM-INSTALL.md) at `144e0f9d` (NMS-195 / ADR-0068). Honest n-1 notes live in sibling `HELM-UPGRADE.md` — this is the first chart; there is no prior Helm revision.
+- Compose: portal [`apps/self-hosted/LAB-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/LAB-INSTALL.md) on `main` (NMS-80 / ADR-0062).
+- Helm: portal [`apps/self-hosted/HELM-INSTALL.md`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/HELM-INSTALL.md) on `main` (NMS-195 / ADR-0068). Honest n-1 notes live in sibling `HELM-UPGRADE.md` — this is the first chart; there is no prior Helm revision.
+- Token prefixes: portal [`docs/ADR-0077-token-prefix-migration-mj.md`](https://github.com/Nemesis-Technologies/portal/blob/main/docs/ADR-0077-token-prefix-migration-mj.md) (`mjlw_` default, legacy `nmlw_` accepted for at least 180 days).
 
 <Warning>
   The compose / chart control-plane database is **Postgres 17**. It is **not** the STIG target. ISSO demo targets stay **Postgres 16** community (engine fixtures), registered separately. Do not point the first scan at the control-plane database.
@@ -25,9 +26,9 @@ Three processes. One node (compose) or one namespace (Helm). Lab only.
 
 1. **Control-plane UI** — the same `apps/cloud` Next.js console. Open `http://localhost:3000`.
 2. **Local control-plane Postgres 17** — console + findings store. Not live Supabase. Not the scan target.
-3. **`nmlw_` lab-worker** — outbound pull. `StartScan` in-process **only** when the image was built with a GitHub token that can read private `rue_scan_engine` and `shared` (NMS-197). Lab DBs only.
+3. **`mjlw_` (or legacy `nmlw_`) lab-worker** — outbound pull. `StartScan` in-process **only** when the image was built with a GitHub token that can read private `rue_scan_engine` and `shared` (NMS-197). Lab DBs only.
 
-Customer-network `nmsp_` is **out** of this installer. Do not start a second scanner. Do not use root `compose.yaml` / `make up`. Do not use engine `lab/postgres` / `lab/sqlserver` / `lab/oracle` as this installer.
+Customer-network `mjsp_` / `nmsp_` is **out** of this installer. Do not start a second scanner. Do not use root `compose.yaml` / `make up`. Do not use engine `lab/postgres` / `lab/sqlserver` / `lab/oracle` as this installer.
 
 ## Prerequisites
 
@@ -44,23 +45,27 @@ Node and Go on the host are not required. This path does not clone `rue_scan_eng
 
 ## Compose (default)
 
-Work only under `apps/self-hosted/` after you clone portal at the cited tip (or later `origin/main` if Orchestrator has moved it).
+Work only under `apps/self-hosted/` after you clone portal `main`.
 
 <Steps>
   <Step title="Clone portal and enter the installer directory">
     ```bash
     git clone https://github.com/Nemesis-Technologies/portal.git
-    cd portal
-    git checkout 144e0f9d53f815c590f9513af31150bc557a1ec5
-    cd apps/self-hosted
+    cd portal/apps/self-hosted
     ```
   </Step>
   <Step title="Create distinct secrets">
-    Copy `.env.example` to `.env`. Generate **two different** values for `NEXTAUTH_SECRET` and `VAULT_LOCAL_KEY`. Never reuse one as the other. Leave `MAJUTSU_LAB_WORKER_TOKEN` and `LAB_WORKER_ORG_ID` empty until you mint. Do not paste an `nmsp_` token. Do not put a database DSN in docs, tickets, or logs.
+    Copy `.env.example` to `.env`. Generate **two different** values for `NEXTAUTH_SECRET` and `VAULT_LOCAL_KEY`. Never reuse one as the other. Leave `MAJUTSU_LAB_WORKER_TOKEN` and `LAB_WORKER_ORG_ID` empty until you mint. Do not paste an `mjsp_` or `nmsp_` token. Do not put a database DSN in docs, tickets, or logs.
+
+    ```bash
+    cp .env.example .env
+    sed -i "s|^NEXTAUTH_SECRET=.*|NEXTAUTH_SECRET=$(openssl rand -base64 32 | tr -d '\n')|" .env
+    sed -i "s|^VAULT_LOCAL_KEY=.*|VAULT_LOCAL_KEY=$(openssl rand -base64 32 | tr -d '\n')|" .env
+    ```
   </Step>
   <Step title="Start Postgres and the console">
     ```bash
-    docker compose up -d --build postgres cloud
+    docker compose up -d --build postgres-tls postgres cloud
     docker compose logs -f cloud
     ```
 
@@ -88,7 +93,7 @@ Work only under `apps/self-hosted/` after you clone portal at the cited tip (or 
 
     Without a token the image build **fails honestly**. Unlinked local `go run` still refuses `StartScan is not linked`. GitHub Actions does not yet hold this org secret — do not invent that Findings already run in CI.
   </Step>
-  <Step title="Mint nmlw_ and start the worker">
+  <Step title="Mint mjlw_ and start the worker">
     Owner / Admin only. Auditor cannot mint. From `apps/self-hosted/`, after you can sign in:
 
     ```bash
@@ -96,7 +101,7 @@ Work only under `apps/self-hosted/` after you clone portal at the cited tip (or 
     ./mint-lab-worker.sh "$OWNER_EMAIL" "$OWNER_PASSWORD"
     ```
 
-    Pass the Owner email and password you created at signup — do not commit them. The helper signs in, POSTs `/api/control-plane/lab-worker-credentials` with `{"name":"lab-node"}`, writes `MAJUTSU_LAB_WORKER_TOKEN` + `LAB_WORKER_ORG_ID` into `.env`, and recreates the lab-worker. The token starts with `nmlw_` and is shown once. Export `GH_TOKEN` first; the helper refuses to build without it.
+    Pass the Owner email and password you created at signup — do not commit them. The helper ([`mint-lab-worker.sh`](https://github.com/Nemesis-Technologies/portal/blob/main/apps/self-hosted/mint-lab-worker.sh)) signs in, POSTs `/api/control-plane/lab-worker-credentials` with `{"name":"lab-node"}`, writes `MAJUTSU_LAB_WORKER_TOKEN` + `LAB_WORKER_ORG_ID` into `.env`, and recreates the lab-worker. Default mint starts with `mjlw_` and is shown once; legacy `nmlw_` remains accepted during the 180-day dual-accept window (or POST `{"name":"lab-node","alternate":true}` for older pre-dual-accept packs). Export `GH_TOKEN` first; the helper refuses to build without it.
   </Step>
   <Step title="Verify pull">
     ```bash
@@ -104,7 +109,7 @@ Work only under `apps/self-hosted/` after you clone portal at the cited tip (or 
     docker compose logs lab-worker --tail=50
     ```
 
-    Success: `postgres` healthy, `cloud` healthy, console on port 3000, lab-worker log `lab-worker pulling org <id> from http://cloud:3000`. Empty pull (`jobs: []`) is success when no job is queued. A 401/403 means remint. `docker compose config` must not mention `scan-worker` or `nmsp_`.
+    Success: `postgres` healthy, `cloud` healthy, console on port 3000, lab-worker log `lab-worker pulling org <id> from http://cloud:3000`. Empty pull (`jobs: []`) is success when no job is queued. A 401/403 means remint. `docker compose config` must not mention `scan-worker`, `mjsp_`, or `nmsp_`.
   </Step>
 </Steps>
 
@@ -119,7 +124,7 @@ Use this only if you already have a Kubernetes cluster. Majutsu does not ship a 
     Tag `majutsu-lab-cloud:0.1.0` from `apps/self-hosted/cloud.Dockerfile`. Tag `majutsu-lab-worker:0.1.0` from `apps/self-hosted/lab-worker.Dockerfile` with the same `GH_TOKEN` / BuildKit `gh_token` rule as compose. Load images into **your** cluster the way that cluster already expects.
   </Step>
   <Step title="Create operator-held secrets">
-    Generate distinct `NEXTAUTH_SECRET` and `VAULT_LOCAL_KEY`. Prefer `secrets.existingSecret` so keys stay out of `helm get values`. Leave the lab-worker token and org id empty until you mint. Do not paste an `nmsp_` token. Do not publish a DSN in this site.
+    Generate distinct `NEXTAUTH_SECRET` and `VAULT_LOCAL_KEY`. Prefer `secrets.existingSecret` so keys stay out of `helm get values`. Leave the lab-worker token and org id empty until you mint. Do not paste an `mjsp_` or `nmsp_` token. Do not publish a DSN in this site.
   </Step>
   <Step title="Install chart 0.1.0">
     Chart home: `apps/self-hosted/helm/`. Recommended release `majutsu-lab` in namespace `majutsu-lab`. Then:
@@ -130,11 +135,11 @@ Use this only if you already have a Kubernetes cluster. Majutsu does not ship a 
 
     Open **http://localhost:3000** and create the first Owner the same way as compose.
   </Step>
-  <Step title="Mint nmlw_ into the Secret">
-    Reuse `mint-lab-worker.sh` or `POST /api/control-plane/lab-worker-credentials`. The helper’s trailing `docker compose up` is the **compose** installer — ignore it on Helm. Write the minted token and org id into the existing Secret. Keep the **same** `VAULT_LOCAL_KEY`. Roll the lab-worker Deployment.
+  <Step title="Mint mjlw_ into the Secret">
+    Reuse `mint-lab-worker.sh` or `POST /api/control-plane/lab-worker-credentials` (default `mjlw_`; legacy `nmlw_` accepted during dual-accept, or pass `"alternate": true` when needed). The helper’s trailing `docker compose up` is the **compose** installer — ignore it on Helm. Write the minted token and org id into the existing Secret. Keep the **same** `VAULT_LOCAL_KEY`. Roll the lab-worker Deployment.
   </Step>
   <Step title="Verify pull">
-    Lab-worker log should show outbound pull from `http://majutsu-lab-cloud:3000`. No `nmsp_` Deployment. Empty pull is success when nothing is queued.
+    Lab-worker log should show outbound pull from `http://majutsu-lab-cloud:3000`. No `mjsp_` / `nmsp_` Deployment. Empty pull is success when nothing is queued.
   </Step>
 </Steps>
 
@@ -146,6 +151,6 @@ Use this only if you already have a Kubernetes cluster. Majutsu does not ship a 
 
 - Next.js never unwraps, never sees a DSN, never calls `StartScan`, never opens a customer or lab DB session.
 - Engine never persists secrets.
-- **Out of this installer:** production-ready, FedRAMP, CMMC, certified, air-gap Helm, backup absorb, timed install, customer on-prem shipped, multi-cluster, `nmsp_` in this stack, SQLite, a second UI, a second scanner.
+- **Out of this installer:** production-ready, FedRAMP, CMMC, certified, air-gap Helm, backup absorb, timed install, customer on-prem shipped, multi-cluster, `mjsp_` / `nmsp_` in this stack, SQLite, a second UI, a second scanner.
 
 Next: [add a Postgres 16 target](/first-scan/add-target).
